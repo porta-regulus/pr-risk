@@ -67,6 +67,22 @@ terraform -chdir=infra/gcp output -json github_variables
 | GitHub | The environment `production` has the deployment tag rule `v*`, but no required reviewer. The 5 repository variables of step 6 are set since 2026-10-31 |
 | Plan files | Do not commit `terraform plan -out` files. `.gitignore` excludes them |
 
+## Checks in CI
+
+The CI job `terraform` in `.github/workflows/ci.yml` checks this folder on each pull request. It runs the 3 commands below with Terraform 1.17.2. It has no GCP credentials, so it does not run `plan` or `apply`. A green job does not show what `apply` will change. Read the `plan` before you apply. Run the same checks before you push a change.
+
+```bash
+terraform -chdir=infra/gcp fmt -check -recursive
+```
+
+```bash
+terraform -chdir=infra/gcp init -backend=false -input=false -lockfile=readonly
+```
+
+```bash
+terraform -chdir=infra/gcp validate
+```
+
 ## Domain-restricted sharing
 
 The organization policy `iam.allowedPolicyMemberDomains` allows IAM grants to the organization's own customer ID only. Google's load balancer service agent is outside that customer, so `terraform apply` fails on `google_storage_bucket_iam_member.lb_read` with "One or more users named in the policy do not belong to a permitted customer".
