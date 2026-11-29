@@ -97,7 +97,7 @@ jobs:
           java-version: '21'
       - name: Get oscal-cli 3.2.0 from Maven Central, pinned by SHA-256
         run: |
-          curl -sSfL -o oscal-cli.zip https://repo1.maven.org/maven2/dev/metaschema/oscal/oscal-cli-enhanced/3.2.0/oscal-cli-enhanced-3.2.0-oscal-cli.zip
+          curl -sSfL --retry 5 --retry-all-errors -o oscal-cli.zip https://repo1.maven.org/maven2/dev/metaschema/oscal/oscal-cli-enhanced/3.2.0/oscal-cli-enhanced-3.2.0-oscal-cli.zip
           echo "e001b353ee245da6f4ff0ad930c4dfaa88083c63243ca004bd5f5bcef44e8ec8  oscal-cli.zip" | sha256sum -c -
           unzip -q oscal-cli.zip -d oscal-cli
       - name: Validate every export
@@ -143,7 +143,7 @@ jobs:
           fetch-depth: 0
       - name: Get gitleaks 8.30.1 from GitHub, pinned by SHA-256
         run: |
-          curl -sSfL -o "$RUNNER_TEMP/gitleaks.tar.gz" https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          curl -sSfL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/gitleaks.tar.gz" https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
           echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum -c -
           tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP" gitleaks
       - name: Scan every commit of every branch, also inside archives
