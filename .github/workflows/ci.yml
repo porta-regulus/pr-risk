@@ -76,6 +76,8 @@ jobs:
   oscal:
     name: OSCAL POA&M exports pass oscal-cli (AT-4)
     runs-on: ubuntu-24.04
+    env:
+      OSCAL_CLI_SHA256: e001b353ee245da6f4ff0ad930c4dfaa88083c63243ca004bd5f5bcef44e8ec8
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -95,11 +97,27 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - name: Get oscal-cli 3.2.0 from Maven Central, pinned by SHA-256
-        run: |
-          curl -sSfL --retry 5 --retry-all-errors -o oscal-cli.zip https://repo1.maven.org/maven2/dev/metaschema/oscal/oscal-cli-enhanced/3.2.0/oscal-cli-enhanced-3.2.0-oscal-cli.zip
-          echo "e001b353ee245da6f4ff0ad930c4dfaa88083c63243ca004bd5f5bcef44e8ec8  oscal-cli.zip" | sha256sum -c -
-          unzip -q oscal-cli.zip -d oscal-cli
+      # Maven Central refused the runner twice on 2026-11-29 (429, then exit 22 after 5 retries),
+      # and each time the merge queue dropped the PR. The zip comes from the cache when it can.
+      # The SHA-256 check runs on every run, also on a cache hit, and only a checked zip is saved.
+      - name: Restore oscal-cli 3.2.0 from the cache
+        id: oscal-cli-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: oscal-cli.zip
+          key: oscal-cli-3.2.0-${{ env.OSCAL_CLI_SHA256 }}
+      - name: Get oscal-cli 3.2.0 from Maven Central (cache miss only)
+        if: steps.oscal-cli-cache.outputs.cache-hit != 'true'
+        run: curl -sSfL --retry 5 --retry-all-errors -o oscal-cli.zip https://repo1.maven.org/maven2/dev/metaschema/oscal/oscal-cli-enhanced/3.2.0/oscal-cli-enhanced-3.2.0-oscal-cli.zip
+      - name: Check the SHA-256 of oscal-cli 3.2.0
+        run: echo "$OSCAL_CLI_SHA256  oscal-cli.zip" | sha256sum -c -
+      - name: Save the checked zip in the cache (cache miss only)
+        if: steps.oscal-cli-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: oscal-cli.zip
+          key: ${{ steps.oscal-cli-cache.outputs.cache-primary-key }}
+      - run: unzip -q oscal-cli.zip -d oscal-cli
       - name: Validate every export
         run: |
           for f in oscal-out/*-poam.json; do oscal-cli/bin/oscal-cli poam validate "$f"; done
@@ -136,15 +154,31 @@ jobs:
   secrets:
     name: No secret in the git history (gitleaks)
     runs-on: ubuntu-24.04
+    env:
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: Get gitleaks 8.30.1 from GitHub, pinned by SHA-256
-        run: |
-          curl -sSfL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/gitleaks.tar.gz" https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
-          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum -c -
-          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP" gitleaks
+      # Same cache pattern as oscal-cli. The SHA-256 check runs on every run.
+      - name: Restore gitleaks 8.30.1 from the cache
+        id: gitleaks-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/gitleaks.tar.gz
+          key: gitleaks-8.30.1-linux-x64-${{ env.GITLEAKS_SHA256 }}
+      - name: Get gitleaks 8.30.1 from GitHub (cache miss only)
+        if: steps.gitleaks-cache.outputs.cache-hit != 'true'
+        run: curl -sSfL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/gitleaks.tar.gz" https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+      - name: Check the SHA-256 of gitleaks 8.30.1
+        run: echo "$GITLEAKS_SHA256  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum -c -
+      - name: Save the checked tarball in the cache (cache miss only)
+        if: steps.gitleaks-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/gitleaks.tar.gz
+          key: ${{ steps.gitleaks-cache.outputs.cache-primary-key }}
+      - run: tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP" gitleaks
       - name: Scan every commit of every branch, also inside archives
         run: scripts/secret-scan.sh "$RUNNER_TEMP/gitleaks"
