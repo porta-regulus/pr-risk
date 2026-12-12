@@ -6,6 +6,9 @@ const HS = 'Hubbard and Seiersen, How to Measure Anything in Cybersecurity Risk,
 const RDR = 'NIST SP 800-221r1 App. B.';
 const REGISTER = 'NIST SP 800-221r1 Sec. 3.3.5 and Fig. 4.';
 const COMMON_SHOCK = 'Lindskog and McNeil, Common Poisson Shock Models, ASTIN Bulletin 33(2), 2003.';
+// Claims and incident reports give sanity ranges in help text only, never a default (ADR-0003,
+// hard rule 2). SPEC.md Sec. 13 records the numbers and the limits of the report.
+const IRIS_X = 'Cyentia Institute, IRIS 2026 Xtreme';
 
 export const IDENTIFY_HELP = {
   // Registers.
@@ -160,8 +163,8 @@ export const IDENTIFY_HELP = {
   },
   'identify.consequences': {
     what: 'The effects of the risk on each kind of value, financial, reputation, mission and safety. Each kind gets a label on the impact scale, and you can add an amount and a note.',
-    why: 'The category gives the cause. These rows give the effects. One risk can have effects of several kinds.',
-    source: 'NIST SP 800-221r1 Sec. 2.1 and 3.3.4, and Table 6.',
+    why: 'The category gives the cause. These rows give the effects. One risk can have effects of several kinds. Reputation damage costs money through lost sales and lost customers. Count that money in the estimate. In large public incidents, reputation damage was a separate measured loss in only 3 of 136 cases.',
+    source: `NIST SP 800-221r1 Sec. 2.1 and 3.3.4, and Table 6. ${IRIS_X}, p. 19.`,
   },
   'identify.consequence-label': {
     what: 'The label on the common impact scale for this kind of effect.',
@@ -212,9 +215,9 @@ export const IDENTIFY_HELP = {
   },
   'identify.impact-per-event': {
     what: 'The loss from one event. For a positive risk, the gain from one event.',
-    why: 'The simulation draws one loss for each event. Include costs for recovery, lost sales, fines and claims.',
+    why: 'The simulation draws one loss for each event. Count each type of loss. These are response and notification, lost sales, replacement of systems and staff, fines and judgements, ransom, stolen money and new security spending. Do not multiply a number of records by a cost per record. In public incident data, the number of stolen records does not predict the loss.',
     example: 'If one event costs between 5 000 and 80 000, type 5000 and 80000.',
-    source: HS,
+    source: `${HS} ${IRIS_X}, Table 2 and Fig. 11.`,
   },
   'identify.estimate-form': {
     what: 'How you give the estimate. A range you are 90% sure of. Once every N years, for rare events, which only the frequency has. Minimum, most likely and maximum, when there is a hard maximum such as a legal cap. One fixed value, when you know the number.',
@@ -228,8 +231,8 @@ export const IDENTIFY_HELP = {
   },
   'identify.estimate-upper': {
     what: 'The high end of a range that you are 90% sure contains the true value. There is a 5% probability that the true value is higher.',
-    why: 'Large losses are rare but important. Do not make the upper end too low.',
-    source: HS,
+    why: 'Large losses are rare but important. Do not make the upper end too low. For the loss of one incident, compare your range with public data. In US data for companies with revenue under USD 100 M, half of the incidents cost more than USD 357 000 and 1 incident in 20 costs more than USD 9.1 M, at 2025 prices. Use this only as a check. Your own facts come first.',
+    source: `${HS} Cyentia Institute, IRIS 2025 Table 1, repeated in IRIS 2026 Xtreme Table 1.`,
   },
   'identify.estimate-every-short': {
     what: 'The shortest time, in years, that you expect between two events.',
@@ -288,7 +291,8 @@ export const IDENTIFY_HELP = {
   },
   'identify.estimated-on': {
     what: 'The date of the estimate.',
-    why: 'An old estimate may need a review.',
+    why: 'An old estimate may need a review. Large losses grow over time. In public data, the loss that only 1 incident in 20 goes above became about 19 times larger from 2008 to 2025, after inflation. Part of this growth comes from better reporting.',
+    source: `${IRIS_X}, Fig. 2.`,
   },
   'identify.estimate-rationale': {
     what: 'Why you chose these ranges, in 10 characters or more.',
@@ -298,7 +302,8 @@ export const IDENTIFY_HELP = {
   },
   'identify.estimate-sources': {
     what: 'The reports, records or data that support the estimate, one on each line.',
-    example: 'Incident log 2020 to 2025.',
+    why: 'A public report can check a range, but it does not know your company. Write the report, the table and how you used it, so that a reader can check it.',
+    example: 'Incident log 2020 to 2025. Cyentia IRIS 2025 Table 1, used only to check the impact range.',
   },
 
   // Risk editor, tab Drivers.
@@ -442,9 +447,9 @@ export const IDENTIFY_HELP = {
   // Drivers.
   'identify.drivers': {
     what: 'A driver is a shared cause of events in several risks, for example an outage of one supplier.',
-    why: 'Each driver event reaches each linked risk with a trigger probability. The simulation then shows joint losses in the same year and counts no loss twice. One response option on a driver changes all linked risks.',
+    why: 'Each driver event reaches each linked risk with a trigger probability. The simulation then shows joint losses in the same year and counts no loss twice. One response option on a driver changes all linked risks. Suppliers are often drivers. In large public incidents, third parties contributed to 1 incident in 3 and to half of the loss, for example through stolen supplier credentials or shared systems.',
     example: 'An outage of the hosting company can stop the web shop and the email at the same time.',
-    source: 'NIST SP 800-221r1 Sec. 2.4.1 and 3.3.2. Lindskog and McNeil, Common Poisson Shock Models, ASTIN Bulletin 33(2), 2003.',
+    source: `NIST SP 800-221r1 Sec. 2.4.1 and 3.3.2. ${COMMON_SHOCK} ${IRIS_X}, Fig. 17.`,
   },
   'identify.driver-id': {
     what: 'A short unique code of the driver. You cannot change it after a risk or a response uses the driver.',

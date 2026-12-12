@@ -14,8 +14,9 @@ export const PRIORITIZE_HELP = {
   },
   'prioritize.percentiles': {
     what: 'The annual loss of all registers together at fixed points of the simulation. P90 is the loss that 90% of the simulated years do not go above.',
-    why: 'A budget or an insurance limit is easier to set from a percentile than from the full curve.',
+    why: 'A budget or an insurance limit is easier to set from a percentile than from the full curve. The expected annual loss hides the bad years. For most companies, the chance of a very large annual loss comes more from one large incident than from many small incidents.',
     example: 'If P95 is 400,000, then about 1 year in 20 has a loss above 400,000.',
+    source: 'Cyentia Institute, IRIS 2026 Xtreme, Fig. 4 and 5.',
   },
   'prioritize.ranking': {
     what: 'The negative risks with their expected annual loss from the simulation. The app proposes a priority for each risk from this loss.',
