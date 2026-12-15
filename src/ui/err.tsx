@@ -5,6 +5,7 @@ import { useState } from 'preact/hooks';
 import type { Risk, RiskDocument } from '../schema/types';
 import { SelectField } from './fields';
 import { registerTree } from './identify';
+import { Breakdown } from './report';
 import { Section } from './section';
 
 export const ERR_COLUMNS = [
@@ -48,6 +49,8 @@ export function ErrView({ doc, number }: { readonly doc: RiskDocument; readonly 
   const [chosen, setChosen] = useState(tree.find((item) => doc.risks.some((risk) => risk.registerId === item.register.id))?.register.id ?? doc.registers[0].id);
   const register = doc.registers.find((item) => item.id === chosen) ?? doc.registers[0];
   const risks = doc.risks.filter((risk) => risk.registerId === register.id && risk.onlyWithResponse === undefined);
+  const groups = new Map<string, number>();
+  for (const risk of risks) groups.set(risk.status, (groups.get(risk.status) ?? 0) + 1);
   return (
     <Section id="err" title="Enterprise risk register" folded help="prioritize.err">
       <div class="field">
@@ -62,6 +65,9 @@ export function ErrView({ doc, number }: { readonly doc: RiskDocument; readonly 
           }}
         />
       </div>
+      {risks.length > 0 && (
+        <Breakdown title={`Risks by status in ${register.title}`} rows={[...groups]} />
+      )}
       {risks.length === 0 ? (
         <p class="muted">No risk in this register.</p>
       ) : (

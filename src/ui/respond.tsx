@@ -13,7 +13,7 @@ import { Checkboxes, LinesField, NumberField, SelectField, TextField } from './f
 import { useEngine } from './jobs';
 import { AcceptanceEditor } from './acceptance';
 import { DecisionRecordView, residualRisks } from './record';
-import { money, StatusText } from './report';
+import { Bar, money, portfolioChart, StatusText } from './report';
 import { More, Section } from './section';
 
 type Effect = ResponseOption['effects'][number];
@@ -622,6 +622,7 @@ export function RunButtons({ run, print = true }: { readonly run: PortfolioRun; 
 }
 
 export function RankedPortfolios({ record, currency }: { readonly record: NonNullable<PortfolioRun['record']>; readonly currency: string }) {
+  const { rows, cash, annual } = portfolioChart(record);
   return (
     <>
       <Explain id="ranked" topic="respond.ranked-table" name="Ranked portfolios" visible="About this table" />
@@ -642,24 +643,17 @@ export function RankedPortfolios({ record, currency }: { readonly record: NonNul
             </tr>
           </thead>
           <tbody>
-            {(
-              [
-                ['Best', record.best],
-                ...record.alternatives.map((row, i) => [`Rank ${String(i + 2)}`, row] as const),
-                ['Fiscal baseline', record.fiscal],
-                [`Best at ${money(record.lower.budget)}`, record.lower.row],
-                [`Best at ${money(record.upper.budget)}`, record.upper.row],
-              ] as const
-            ).map(([label, row]) => (
+            {rows.map(([label, row]) => (
               <tr key={label}>
                 <th scope="row">{label}</th>
                 <td>{row.ids.length === 0 ? 'None' : row.ids.join(', ')}</td>
-                <td>{money(row.cash)}</td>
-                <td>{money(row.cost)}</td>
+                <td><Bar scale={cash} value={row.cash} />{money(row.cash)}</td>
+                <td><Bar scale={annual} value={row.cost} outline />{money(row.cost)}</td>
                 <td>
+                  <Bar scale={annual} value={row.benefit} />
                   {money(row.benefit)} ± {money(row.benefitSe)}
                 </td>
-                <td>{money(row.net)}</td>
+                <td><Bar scale={annual} value={row.net} />{money(row.net)}</td>
                 <td>
                   <StatusText status={row.status} />
                 </td>

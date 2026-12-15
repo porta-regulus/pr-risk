@@ -19,7 +19,7 @@ import { InvalidFields, NumberField, SelectField, TextField, useInvalid } from '
 import { registerTree } from './identify';
 import { useEngine } from './jobs';
 import { simulationKey } from './prioritize';
-import { money, probability, sourceLine } from './report';
+import { Bar, barScale, Breakdown, fraction, money, probability, sourceLine } from './report';
 import { CODES } from './risk-editor';
 import { Section } from './section';
 
@@ -53,6 +53,7 @@ const registerOptions = (doc: RiskDocument): (readonly [string, string])[] => re
 
 function ErpTable({ block, index }: { readonly block: ErpBlock; readonly index: number }) {
   const caption = `erp-caption-${String(index)}`;
+  const impact = barScale(block.rows.flatMap((row) => row.impact.map((item) => item?.value ?? 0)));
   return (
     <div class="table-box erp-block" tabIndex={0} role="region" aria-labelledby={caption} data-objective={block.objective.id}>
       <table class="erp">
@@ -93,6 +94,7 @@ function ErpTable({ block, index }: { readonly block: ErpBlock; readonly index: 
               <th scope="row">Impact</th>
               {row.impact.map((value, i) => (
                 <td key={i} class="assessed">
+                  {value?.value !== undefined && value.label === undefined && <Bar value={value.value} scale={impact} />}
                   {assessedText(value, 'impact')}
                 </td>
               ))}
@@ -110,6 +112,7 @@ function ErpTable({ block, index }: { readonly block: ErpBlock; readonly index: 
               <th scope="row">Likelihood</th>
               {row.likelihood.map((value, i) => (
                 <td key={i} class="assessed">
+                  {value?.value !== undefined && value.label === undefined && <Bar value={value.value} scale={fraction} />}
                   {assessedText(value, 'likelihood')}
                 </td>
               ))}
@@ -136,6 +139,10 @@ function ErpView({ doc }: { readonly doc: RiskDocument }) {
         from the planned values in the Detail tab. Closed risks are not in the profile.
       </p>
       <Explain id="erp-table" topic="enterprise.erp-table" name="the profile tables" visible="How to read the profile" />
+      {blocks.length > 0 && (
+        <Breakdown title="Open risks by objective. A risk can support more than one objective."
+          rows={blocks.map((block) => [block.objective.statement, block.rows.length])} />
+      )}
       {blocks.length === 0 ? (
         <p class="muted">No risk of these registers supports an objective. Link the risks to the objectives in the Links tab on the screen Identify and analyze.</p>
       ) : (
@@ -625,6 +632,14 @@ function PortfolioView({ doc, simulation }: { readonly doc: RiskDocument; readon
     ...tree.map(({ register, depth }) => ({ id: register.id, title: register.title, level: register.level, depth: depth + shift })),
   ];
   const currency = doc.document.currency;
+  const profiles = rows.map((row) => {
+    const profile = portfolioRow(doc, row.id);
+    const curve = row.id === undefined ? numbers?.state : numbers?.registers.find((register) => register.registerId === row.id);
+    const run = curve === undefined || profile.simulatedEntries === 0 ? undefined : { eal: curve.eal, se: curve.ealSe };
+    return { row, profile, run };
+  });
+  const financial = barScale(profiles.flatMap(({ profile, run }) => [run?.eal ?? profile.current, profile.previous]));
+  const counts = barScale(profiles.map(({ profile }) => profile.entries));
   return (
     <Section id="portfolio" title="Portfolio by register and period" folded help="enterprise.portfolio">
       <p class="hint">
@@ -667,10 +682,7 @@ function PortfolioView({ doc, simulation }: { readonly doc: RiskDocument; readon
             </tr>
           </thead>
           <tbody>
-            {rows.map((row) => {
-              const profile = portfolioRow(doc, row.id);
-              const curve = row.id === undefined ? numbers?.state : numbers?.registers.find((register) => register.registerId === row.id);
-              const run = curve === undefined || profile.simulatedEntries === 0 ? undefined : { eal: curve.eal, se: curve.ealSe };
+            {profiles.map(({ row, profile, run }) => {
               const others = profile.entries - profile.simulatedEntries;
               return (
                 <tr key={row.id ?? ''} data-register={row.id ?? 'all'}>
@@ -682,11 +694,13 @@ function PortfolioView({ doc, simulation }: { readonly doc: RiskDocument; readon
                     {run === undefined ? (
                       <>
                         {money(profile.current)}
+                        <Bar scale={financial} value={profile.current} />
                         {profile.simulatedEntries > 0 && simulation.running && <span class="sub">The simulation runs.</span>}
                       </>
                     ) : (
                       <>
                         {money(run.eal)}
+                        <Bar scale={financial} value={run.eal} />
                         <span class="sub se">Simulated, standard error {money(run.se)}</span>
                         {others > 0 && (
                           <span class="sub">
@@ -697,6 +711,7 @@ function PortfolioView({ doc, simulation }: { readonly doc: RiskDocument; readon
                     )}
                   </td>
                   <td class="previous">
+                    {profile.previousEntries > 0 && <Bar scale={financial} value={profile.previous} outline />}
                     {profile.previousEntries === 0 ? 'Not recorded' : money(profile.previous)}
                     {profile.previousEntries > 0 && profile.previousEntries < profile.entries && (
                       <span class="sub">
@@ -709,6 +724,7 @@ function PortfolioView({ doc, simulation }: { readonly doc: RiskDocument; readon
                   <td class="mission">{profile.mission ?? 'No label'}</td>
                   <td class="mission-previous">{profile.previousMission ?? 'No label'}</td>
                   <td class="entries">
+                    <Bar value={profile.entries} scale={counts} />
                     {profile.entries}
                     {profile.defaulted > 0 && <span class="sub">{profile.defaulted} with defaulted numbers</span>}
                   </td>

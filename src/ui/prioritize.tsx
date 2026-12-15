@@ -15,7 +15,7 @@ import { Checkboxes, NumberField, TextField } from './fields';
 import { ErrView } from './err';
 import { registerTree } from './identify';
 import { useEngine } from './jobs';
-import { LecChart, money, percent, probability, short, sourceLine, StatusText } from './report';
+import { Bar, barScale, fraction, LecChart, money, percent, probability, short, sourceLine, StatusText } from './report';
 import { More, Section } from './section';
 
 type Override = NonNullable<Risk['priorityOverride']>;
@@ -255,6 +255,7 @@ function OverrideEditor({ risk, proposed, update }: { readonly risk: Risk; reado
 function RiskTables({ doc, update, numbers }: { readonly doc: RiskDocument; readonly update: Update; readonly numbers: PriorityNumbers }) {
   const currency = doc.document.currency;
   const stats = new Map(numbers.state.risks.map((risk) => [risk.riskId, risk]));
+  const annual = barScale(numbers.state.risks.map((risk) => risk.expectedAnnual));
   const proposed = proposedPriorities(doc, numbers.state.risks);
   const tree = new Map(registerTree(doc.registers).map((item, i) => [item.register.id, i]));
   const threshold = doc.strategy?.inclusionThreshold;
@@ -326,9 +327,9 @@ function RiskTables({ doc, update, numbers }: { readonly doc: RiskDocument; read
                       {below && <span class="sub">Below threshold</span>}
                     </td>
                     <td>{titleOf.get(risk.registerId) ?? risk.registerId}</td>
-                    <td>{row === undefined ? <span class="muted">Not estimated</span> : `${money(row.expectedAnnual)} ± ${money(row.expectedAnnualSe)}`}</td>
-                    <td>{row === undefined ? '' : `${probability(row.probability)} in ${String(months(risk))} months`}</td>
-                    <td>{row === undefined ? '' : percent(numbers.contributions[risk.riskId] ?? 0)}</td>
+                    <td>{row === undefined ? <span class="muted">Not estimated</span> : <><Bar scale={annual} value={row.expectedAnnual} />{money(row.expectedAnnual)} ± {money(row.expectedAnnualSe)}</>}</td>
+                    <td>{row !== undefined && <><Bar scale={fraction} value={row.probability} />{probability(row.probability)} in {months(risk)} months</>}</td>
+                    <td>{row !== undefined && <><Bar scale={fraction} value={numbers.contributions[risk.riskId] ?? 0} />{percent(numbers.contributions[risk.riskId] ?? 0)}</>}</td>
                     <td>{row === undefined ? '' : <StatusText status={row.status} />}</td>
                   </tr>
                 );
@@ -367,9 +368,9 @@ function RiskTables({ doc, update, numbers }: { readonly doc: RiskDocument; read
                     <tr key={risk.riskId}>
                       <td class="id">{risk.riskId}</td>
                       <td>{risk.riskDescription}</td>
-                      <td>{row === undefined ? <span class="muted">Not estimated</span> : `${money(row.expectedAnnual)} ± ${money(row.expectedAnnualSe)}`}</td>
-                      <td>{row === undefined ? '' : probability(row.probability)}</td>
-                      <td>{row === undefined ? '' : probability(1 - row.probability)}</td>
+                      <td>{row === undefined ? <span class="muted">Not estimated</span> : <><Bar scale={annual} value={row.expectedAnnual} />{money(row.expectedAnnual)} ± {money(row.expectedAnnualSe)}</>}</td>
+                      <td>{row !== undefined && <><Bar scale={fraction} value={row.probability} />{probability(row.probability)}</>}</td>
+                      <td>{row !== undefined && <><Bar scale={fraction} value={1 - row.probability} />{probability(1 - row.probability)}</>}</td>
                     </tr>
                   );
                 })}
@@ -409,6 +410,7 @@ function PrioritizeBody({ doc, update }: { readonly doc: RiskDocument; readonly 
     );
   }
   const expectedAnnual = new Map((numbers?.state.risks ?? []).map((risk) => [risk.riskId, risk.expectedAnnual]));
+  const losses = barScale(numbers?.state.percentiles.map((item) => item.loss) ?? []);
   const findings = numbers === undefined ? [] : lint(doc, { expectedAnnual }).filter((finding) => finding.rule === 'L-01' || finding.rule === 'L-03');
   const flagged = new Set(findings.flatMap((finding) => finding.riskIds ?? []));
   const titleOf = new Map(doc.registers.map((register) => [register.id, register.title]));
@@ -468,7 +470,7 @@ function PrioritizeBody({ doc, update }: { readonly doc: RiskDocument; readonly 
                   <tbody>
                     <tr>
                       {numbers.state.percentiles.map((item) => (
-                        <td key={item.q}>{short(item.loss)}</td>
+                        <td key={item.q}><Bar scale={losses} value={item.loss} />{short(item.loss)}</td>
                       ))}
                     </tr>
                   </tbody>

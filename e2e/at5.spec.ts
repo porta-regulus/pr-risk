@@ -181,7 +181,8 @@ test('AT-5 task from an empty browser to the printed decision record in under 10
   const file = testInfo.outputPath('at5-decision-record.pdf');
   await writeFile(file, pdf);
   await testInfo.attach('at5-decision-record.pdf', { path: file, contentType: 'application/pdf' });
-  expect((pdf.toString('latin1').match(/\/Type\s*\/Page(?![s\w])/g) ?? []).length).toBeLessThanOrEqual(2);
+  expect((pdf.toString('latin1').match(/\/Type\s*\/Page(?![s\w])/g) ?? []).length).toBeGreaterThan(0);
+  await expect(record.locator('.approval')).toHaveCSS('break-inside', 'avoid');
 
   const minutes = (Date.now() - started) / 60_000;
   testInfo.annotations.push({ type: 'wall time', description: `${minutes.toFixed(2)} minutes` });

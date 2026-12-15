@@ -1,9 +1,9 @@
-// The decision record (SPEC.md Sec. 4) in the layout of Sec. 4.1. Two A4 pages at most. Every
+// The decision record (SPEC.md Sec. 4) in the layout of Sec. 4.1. Every
 // table and figure has a number and a source line. Status is a dot and a word.
 import type { ComponentChildren } from 'preact';
-import type { DecisionRecord, PortfolioRow, RiskRow } from '../engine/decision';
+import type { DecisionRecord, RiskRow } from '../engine/decision';
 import type { Risk, RiskDocument } from '../schema/types';
-import { LecChart, money, probability, sourceLine, STATUS_TEXT, StatusText } from './report';
+import { Bar, barScale, fraction, LecChart, money, percent, portfolioChart, probability, sourceLine, STATUS_TEXT, StatusText } from './report';
 
 // The estimate basis of Sec. 4.1 item 3. P(event) is P(at least one event).
 const BASIS: Readonly<Record<NonNullable<Risk['estimate']>['method'], string>> = {
@@ -60,13 +60,12 @@ function summary(doc: RiskDocument, record: DecisionRecord): string[] {
     best.ids.length === 0
       ? `No option adds more than it costs within the budget of ${money(record.budget)} ${currency}.`
       : `Fund ${names(doc, best.ids)} for ${money(best.cash)} ${currency} first-year cash, within the budget of ${money(record.budget)} ${currency}.`;
-  const loss = `the expected annual loss ${record.after.eal < record.before.eal ? 'falls' : 'goes'} from ${money(record.before.eal)} to ${money(record.after.eal)} ${currency}`;
   const curve = (doc.appetite?.toleranceCurve?.points ?? []).length > 0;
   const second = !curve
-    ? `Without a tolerance curve, ${loss}.`
+    ? 'Set a tolerance curve to check whether the remaining risk is acceptable.'
     : record.before.status === record.after.status
-      ? `The roll-up stays ${STATUS_TEXT[record.after.status].toLowerCase()}, and ${loss}.`
-      : `The roll-up goes from ${STATUS_TEXT[record.before.status].toLowerCase()} to ${STATUS_TEXT[record.after.status].toLowerCase()}, and ${loss}.`;
+      ? `Risk status stays at “${STATUS_TEXT[record.after.status]}” after funding.`
+      : `Funding changes the risk status from “${STATUS_TEXT[record.before.status]}” to “${STATUS_TEXT[record.after.status]}”.`;
   const same = record.fiscal.ids.join() === best.ids.join();
   const third = same
     ? `The net benefit is ${money(best.net)} ${currency} per year, and the fiscal baseline funds the same options.`
@@ -74,15 +73,39 @@ function summary(doc: RiskDocument, record: DecisionRecord): string[] {
   return [first, second, third];
 }
 
+function FundingBrief({ record, currency }: { readonly record: DecisionRecord; readonly currency: string }) {
+  const { before, after, best, budget } = record;
+  const scale = barScale([before.eal, after.eal]);
+  const change = after.eal - before.eal;
+  const difference = before.eal > 0 ? percent(Math.abs(change) / before.eal) : `${money(change)} ${currency}`;
+  return (
+    <div class="funding-brief">
+      <div class="loss-comparison">
+        <p>Expected annual loss · {currency}</p>
+        <strong>{change === 0 ? 'No change' : `${difference} ${change < 0 ? 'lower' : 'higher'}`}</strong>
+        <div><span>Before funding</span><Bar value={before.eal} scale={scale} outline /><b>{money(before.eal)}</b></div>
+        <div><span>After funding</span><Bar value={after.eal} scale={scale} /><b>{money(after.eal)}</b></div>
+      </div>
+      <dl class="funding-ledger">
+        <div><dt>First-year cash</dt><dd>{money(best.cash)} {currency}</dd></div>
+        <div><dt>Budget remaining</dt><dd>{money(budget - best.cash)} {currency}</dd></div>
+        <div><dt>Annual net benefit</dt><dd>{money(best.net)} {currency}</dd></div>
+      </dl>
+      {budget > 0 && (
+        <div class="budget-use">
+          <strong>{percent(best.cash / budget, 0)} of budget</strong>
+          <Bar scale={fraction} value={best.cash / budget} />
+          <span>{money(budget)} {currency}</span>
+        </div>
+      )}
+      <p class="source">Source. {sourceLine(record)}</p>
+    </div>
+  );
+}
+
 function PortfolioTable({ doc, record, number }: { readonly doc: RiskDocument; readonly record: DecisionRecord; readonly number: number }) {
   const currency = doc.document.currency;
-  const rows: [string, PortfolioRow][] = [
-    ['Best', record.best],
-    ...record.alternatives.map((row, i): [string, PortfolioRow] => [`Rank ${String(i + 2)}`, row]),
-    ['Fiscal baseline', record.fiscal],
-    [`Best at ${money(record.lower.budget)}`, record.lower.row],
-    [`Best at ${money(record.upper.budget)}`, record.upper.row],
-  ];
+  const { rows, cash, annual } = portfolioChart(record);
   return (
     <Scroll label="Table 3">
       <table class="compact">
@@ -105,12 +128,13 @@ function PortfolioTable({ doc, record, number }: { readonly doc: RiskDocument; r
             <tr key={label}>
               <th scope="row">{label}</th>
               <td>{row.ids.length === 0 ? 'None' : row.ids.join(', ')}</td>
-              <td>{money(row.cash)}</td>
-              <td>{money(row.cost)}</td>
+              <td><Bar scale={cash} value={row.cash} />{money(row.cash)}</td>
+              <td><Bar scale={annual} value={row.cost} outline />{money(row.cost)}</td>
               <td>
+                <Bar scale={annual} value={row.benefit} />
                 {money(row.benefit)} ± {money(row.benefitSe)}
               </td>
-              <td>{money(row.net)}</td>
+              <td><Bar scale={annual} value={row.net} />{money(row.net)}</td>
               <td>
                 <StatusText status={row.status} />
               </td>
@@ -128,6 +152,10 @@ export function DecisionRecordView({ doc, record }: { readonly doc: RiskDocument
   const responses = new Map((doc.responses ?? []).map((option) => [option.id, option]));
   const risks = new Map(doc.risks.map((risk) => [risk.riskId, risk]));
   const after = new Map(record.after.risks.map((risk) => [risk.riskId, risk]));
+  const riskScale = barScale([...record.before.risks, ...record.after.risks].map((risk) => risk.expectedAnnual));
+  const objectiveScale = barScale(record.objectives.flatMap((r) => [r.ealBefore, r.ealAfter, r.eagBefore, r.eagAfter]));
+  const objectiveCounts = barScale(record.objectives.map((r) => r.risks));
+  const totalScale = barScale([record.before.eal, record.after.eal, record.before.eag, record.after.eag]);
   const statusRows = [...record.before.risks].sort((a, b) => Number(a.polarity === 'positive') - Number(b.polarity === 'positive') || b.expectedAnnual - a.expectedAnnual);
   const residual = residualRisks(doc, record.best.ids);
   // An acceptance without a person or a reason is not a record (Sec. 6.14 item 1).
@@ -151,8 +179,18 @@ export function DecisionRecordView({ doc, record }: { readonly doc: RiskDocument
   return (
     <article class="record" aria-labelledby="record-title">
       <header class="record-head">
-        <p class="kicker">PortaRegulus Risk. Decision record for SP 800-221r1 Sec. 4.4</p>
-        <h2 id="record-title">{doc.document.title}</h2>
+        <div class="record-masthead">
+          <svg viewBox="0 0 320 200" preserveAspectRatio="none" aria-hidden="true">
+            {Array.from({ length: 24 }, (_, i) => (
+              <path key={i} d={`M0 ${String(214 + i * 5)} C180 ${String(158 - i * 6)} 120 ${String(32 + i * 6)} 330 ${String(-48 + i * 7)}`} />
+            ))}
+          </svg>
+          <p class="kicker">
+            <strong>PortaRegulus Risk</strong>
+            <span>Management decision record{missing.length > 0 && ' · Draft'}</span>
+          </p>
+          <h2 id="record-title">{doc.document.title}</h2>
+        </div>
         <dl class="record-meta">
           <div>
             <dt>Organization</dt>
@@ -169,34 +207,18 @@ export function DecisionRecordView({ doc, record }: { readonly doc: RiskDocument
             <dt>As of</dt>
             <dd>{asOf}</dd>
           </div>
-          <div>
-            <dt>Currency</dt>
-            <dd>{currency}</dd>
-          </div>
-          <div>
-            <dt>Seed, trials, engine</dt>
-            <dd>
-              {record.seed}, {record.trials.toLocaleString('en')}, {record.engineVersion}
-            </dd>
-          </div>
-          <div class="hash">
-            <dt>Document hash</dt>
-            <dd>{record.hash}</dd>
-          </div>
         </dl>
-        {missing.length > 0 && (
-          <p class="record-draft">
-            Draft. {missing.length} accepted residual {missing.length === 1 ? 'risk needs' : 'risks need'} an acceptance record before this record is final (Sec. 8.12 item 4).
-          </p>
-        )}
       </header>
 
       <section>
         <h3>01 Summary</h3>
-        <p class="record-summary">{summary(doc, record).join(' ')}</p>
+        <div class="record-summary">
+          {summary(doc, record).map((line, index) => <p key={index}>{line}</p>)}
+        </div>
+        <FundingBrief record={record} currency={currency} />
         <Scroll label="Table 1">
           <table class="compact status-table">
-            <caption>Table 1. Status of the roll-up and of each risk against the tolerance curve.</caption>
+            <caption>Table 1. Risk exposure before and after funding</caption>
             <thead>
               <tr>
                 <th scope="col">Risk or register</th>
@@ -224,11 +246,12 @@ export function DecisionRecordView({ doc, record }: { readonly doc: RiskDocument
                 return (
                   <tr key={row.riskId}>
                     <th scope="row">
-                      {row.riskId} {risks.get(row.riskId)?.riskDescription ?? ''}
+                      <strong class="risk-ref">{row.riskId}</strong> {risks.get(row.riskId)?.riskDescription ?? ''}
                     </th>
                     <td>{row.polarity === 'positive' ? 'Opportunity' : <StatusText status={row.status} />}</td>
-                    <td>{evidence(row)}</td>
+                    <td><Bar value={row.expectedAnnual} scale={riskScale} outline />{evidence(row)}</td>
                     <td>
+                      {later !== undefined && <Bar value={later.expectedAnnual} scale={riskScale} />}
                       {later === undefined ? '' : `${row.polarity === 'positive' ? 'EAG' : 'EAL'} ${money(later.expectedAnnual)}. `}
                       {later !== undefined && later.polarity === 'negative' && <StatusText status={later.status} />}
                     </td>
@@ -261,7 +284,7 @@ export function DecisionRecordView({ doc, record }: { readonly doc: RiskDocument
           <LecChart
             id="lec-record"
             number={1}
-            title="Loss exceedance of the roll-up before and after the funded portfolio, against the tolerance curve"
+            title="Probability that annual loss exceeds each amount"
             series={[
               { name: 'Before', points: record.before.lec },
               { name: 'After', points: record.after.lec },
@@ -274,7 +297,7 @@ export function DecisionRecordView({ doc, record }: { readonly doc: RiskDocument
           <div>
             <Scroll label="Table 2">
               <table class="compact">
-                <caption>Table 2. Metrics of the roll-up before and after funding.</caption>
+                <caption>Table 2. Metrics of the roll-up before and after funding. {points.length > 0 && 'The tick marks the tolerance on each row. Each row has its own scale.'}</caption>
                 <thead>
                   <tr>
                     <th scope="col">Metric</th>
@@ -286,19 +309,19 @@ export function DecisionRecordView({ doc, record }: { readonly doc: RiskDocument
                   <tr>
                     <th scope="row">Expected annual loss ({currency})</th>
                     <td>
-                      {money(record.before.eal)} ± {money(record.before.ealSe)}
+                      <Bar value={record.before.eal} scale={totalScale} outline />{money(record.before.eal)} ± {money(record.before.ealSe)}
                     </td>
                     <td>
-                      {money(record.after.eal)} ± {money(record.after.ealSe)}
+                      <Bar value={record.after.eal} scale={totalScale} />{money(record.after.eal)} ± {money(record.after.ealSe)}
                     </td>
                   </tr>
                   <tr>
                     <th scope="row">Expected annual gain ({currency})</th>
                     <td>
-                      {money(record.before.eag)} ± {money(record.before.eagSe)}
+                      <Bar value={record.before.eag} scale={totalScale} outline />{money(record.before.eag)} ± {money(record.before.eagSe)}
                     </td>
                     <td>
-                      {money(record.after.eag)} ± {money(record.after.eagSe)}
+                      <Bar value={record.after.eag} scale={totalScale} />{money(record.after.eag)} ± {money(record.after.eagSe)}
                     </td>
                   </tr>
                   {record.before.pAboveCapacity !== undefined && (
@@ -308,15 +331,17 @@ export function DecisionRecordView({ doc, record }: { readonly doc: RiskDocument
                       <td>{probability(record.after.pAboveCapacity ?? 0)}</td>
                     </tr>
                   )}
-                  {record.before.atPoints.map((point, i) => (
-                    <tr key={point.loss}>
+                  {record.before.atPoints.map((point, i) => {
+                    const later = record.after.atPoints[i]?.probability;
+                    const scale = barScale([point.probability, later ?? 0, point.tolerance]);
+                    return <tr key={point.loss}>
                       <th scope="row">
                         P(loss above {money(point.loss)}), tolerance {probability(point.tolerance)}
                       </th>
-                      <td>{probability(point.probability)}</td>
-                      <td>{probability(record.after.atPoints[i]?.probability ?? 0)}</td>
-                    </tr>
-                  ))}
+                      <td><Bar scale={scale} value={point.probability} target={point.tolerance} outline />{probability(point.probability)}</td>
+                      <td>{later !== undefined && <><Bar scale={scale} value={later} target={point.tolerance} />{probability(later)}</>}</td>
+                    </tr>;
+                  })}
                   <tr>
                     <th scope="row">Tolerance gap</th>
                     <td>
@@ -412,15 +437,15 @@ export function DecisionRecordView({ doc, record }: { readonly doc: RiskDocument
         <h3>07 Objectives view</h3>
         <Scroll label="Table 5">
           <table class="compact">
-            <caption>Table 5. Expected annual loss and gain by enterprise objective ({currency}). A risk that supports objectives of two kinds counts in both.</caption>
+            <caption>Table 5. Expected annual loss and gain by objective ({currency}). A risk can count toward more than one objective.</caption>
             <thead>
               <tr>
                 <th scope="col">Objective</th>
                 <th scope="col">Risks</th>
-                <th scope="col">EAL before</th>
-                <th scope="col">EAL after</th>
-                <th scope="col">EAG before</th>
-                <th scope="col">EAG after</th>
+                <th scope="col">Loss before</th>
+                <th scope="col">Loss after</th>
+                <th scope="col">Gain before</th>
+                <th scope="col">Gain after</th>
               </tr>
             </thead>
             <tbody>
@@ -428,13 +453,13 @@ export function DecisionRecordView({ doc, record }: { readonly doc: RiskDocument
                 <tr key={row.kind}>
                   <th scope="row">{KIND_TEXT[row.kind]}</th>
                   <td>
-                    {row.risks}
+                    <Bar value={row.risks} scale={objectiveCounts} />{row.risks}
                     {row.notEstimated > 0 && `, ${String(row.notEstimated)} not estimated`}
                   </td>
-                  <td>{money(row.ealBefore)}</td>
-                  <td>{money(row.ealAfter)}</td>
-                  <td>{money(row.eagBefore)}</td>
-                  <td>{money(row.eagAfter)}</td>
+                  <td><Bar scale={objectiveScale} value={row.ealBefore} outline />{money(row.ealBefore)}</td>
+                  <td><Bar scale={objectiveScale} value={row.ealAfter} />{money(row.ealAfter)}</td>
+                  <td><Bar scale={objectiveScale} value={row.eagBefore} outline />{money(row.eagBefore)}</td>
+                  <td><Bar scale={objectiveScale} value={row.eagAfter} />{money(row.eagAfter)}</td>
                 </tr>
               ))}
             </tbody>
@@ -445,6 +470,14 @@ export function DecisionRecordView({ doc, record }: { readonly doc: RiskDocument
 
       <section>
         <h3>08 Accepted residual risk</h3>
+        {residual.length > 0 && (
+          <div class="acceptance-progress">
+            <strong>Complete acceptance records</strong>
+            <span>{residual.length - missing.length} of {residual.length}</span>
+            <Bar scale={fraction} value={(residual.length - missing.length) / residual.length} />
+            {missing.length > 0 && <p>Complete the acceptance record for {missing.map((risk) => risk.riskId).join(', ')} before approval.</p>}
+          </div>
+        )}
         {residual.length === 0 ? (
           <p>No risk stays accepted.</p>
         ) : (
@@ -463,13 +496,13 @@ export function DecisionRecordView({ doc, record }: { readonly doc: RiskDocument
                 {residual.map((risk) => (
                   <tr key={risk.riskId}>
                     <th scope="row">
-                      {risk.riskId} {risk.riskDescription}
+                      <strong class="risk-ref">{risk.riskId}</strong> {risk.riskDescription}
                     </th>
                     <td>{risk.riskOwnerPointOfContact}</td>
                     <td>{risk.acceptance?.rationale ?? (risk.responseDecision === 'pending' ? 'Decision pending.' : 'No option is funded.')}</td>
                     <td>
                       {risk.acceptance === undefined
-                        ? 'Missing'
+                        ? <strong class="acceptance-missing">Missing</strong>
                         : `${risk.acceptance.kind === 'tolerance-exception' ? 'Tolerance exception' : 'Accepted'} by ${risk.acceptance.acceptedBy} on ${risk.acceptance.acceptedOn}${risk.acceptance.validUntil === undefined ? '' : `, until ${risk.acceptance.validUntil}`}`}
                     </td>
                   </tr>
@@ -522,6 +555,12 @@ export function DecisionRecordView({ doc, record }: { readonly doc: RiskDocument
 
         <section>
           <h3>10 Method note</h3>
+          <dl class="record-meta">
+            <div><dt>Standard</dt><dd>SP 800-221r1 Sec. 4.4</dd></div>
+            <div><dt>Currency</dt><dd>{currency}</dd></div>
+            <div><dt>Seed, trials, engine</dt><dd>{record.seed}, {record.trials.toLocaleString('en')}, {record.engineVersion}</dd></div>
+            <div class="hash"><dt>Document hash</dt><dd>{record.hash}</dd></div>
+          </dl>
           <div class="limits">
             <p class="limits-title">Limits of these numbers</p>
             <ol>

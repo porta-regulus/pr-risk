@@ -16,7 +16,7 @@ import { DocumentScreen, type ScreenName, type Update } from './editor';
 import { Explain, useExplain } from './explain';
 import { InvalidFields, NumberField, SelectField, TextField, useInvalid } from './fields';
 import { useEngine } from './jobs';
-import { LecChart, money, percent, probability, sourceLine, StatusText } from './report';
+import { Bar, barScale, fraction, LecChart, money, percent, probability, sourceLine, StatusText } from './report';
 import { KIND_TEXT, metricsOf } from './table9';
 import { Section } from './section';
 
@@ -484,7 +484,7 @@ function WhatIfPanel({ doc, update, numbers }: { readonly doc: RiskDocument; rea
                 {row('Status', (check) => (
                   <StatusText status={check.status} />
                 ))}
-                {row('Tolerance gap', (check) => probability(check.gap))}
+                {row('Tolerance gap', (check) => <><Bar scale={fraction} value={check.gap} />{probability(check.gap)}</>)}
                 {row('Excess area', (check) => check.excessArea.toFixed(4))}
                 {before?.pAboveCapacity !== undefined && row('P(loss above capacity)', (check) => probability(check.pAboveCapacity ?? 0))}
               </tbody>
@@ -626,6 +626,7 @@ function ForecastPanel({ doc, update, numbers, simulated }: { readonly doc: Risk
   const day = today();
   const freezeExplain = useExplain('forecasts-freeze', 'monitor.freeze-forecasts', 'Freeze forecasts');
   const forecasts = doc.forecasts ?? [];
+  const impacts = barScale(forecasts.flatMap(({ annualImpactInterval90: interval }) => interval === undefined ? [] : [interval.lower, interval.upper]));
   const taken = new Set(forecasts.map((forecast) => forecast.id));
   const candidates = (numbers?.forecasts ?? []).filter((forecast) => !taken.has(forecast.id) && forecast.windowEnd >= day);
   const due = forecasts.filter((forecast) => forecast.outcome === undefined && forecast.windowEnd < day);
@@ -688,8 +689,13 @@ function ForecastPanel({ doc, update, numbers, simulated }: { readonly doc: Risk
                     <td>
                       {forecast.windowStart} to {forecast.windowEnd}
                     </td>
-                    <td>{forecast.probability.toFixed(4)}</td>
-                    <td>{forecast.annualImpactInterval90 === undefined ? '' : `${money(forecast.annualImpactInterval90.lower)} to ${money(forecast.annualImpactInterval90.upper)}`}</td>
+                    <td><Bar scale={fraction} value={forecast.probability} />{forecast.probability.toFixed(4)}</td>
+                    <td>{forecast.annualImpactInterval90 !== undefined && (
+                      <>
+                        <Bar scale={impacts} start={forecast.annualImpactInterval90.lower} value={forecast.annualImpactInterval90.upper} />
+                        {money(forecast.annualImpactInterval90.lower)} to {money(forecast.annualImpactInterval90.upper)}
+                      </>
+                    )}</td>
                     <td>{outcomeText(forecast)}</td>
                   </tr>
                 ))}
@@ -713,12 +719,12 @@ function ForecastPanel({ doc, update, numbers, simulated }: { readonly doc: Risk
               <tr>
                 <th scope="row">Brier score</th>
                 <td>
-                  {scores.brier.toFixed(4)}, 95% interval {scores.interval95[0].toFixed(4)} to {scores.interval95[1].toFixed(4)}
+                  <Bar scale={fraction} value={scores.brier} />{scores.brier.toFixed(4)}, 95% interval {scores.interval95[0].toFixed(4)} to {scores.interval95[1].toFixed(4)}
                 </td>
               </tr>
               <tr>
                 <th scope="row">Base rate</th>
-                <td>{scores.baseRate.toFixed(4)}</td>
+                <td><Bar scale={fraction} value={scores.baseRate} />{scores.baseRate.toFixed(4)}</td>
               </tr>
               <tr>
                 <th scope="row">Skill score</th>
@@ -736,7 +742,7 @@ function ForecastPanel({ doc, update, numbers, simulated }: { readonly doc: Risk
               </tr>
               <tr>
                 <th scope="row">Hit rate of the 90% impact interval (target 0.9)</th>
-                <td>{scores.intervalHitRate === undefined ? 'No resolved forecast has both an interval and an observed annual impact' : percent(scores.intervalHitRate)}</td>
+                <td>{scores.intervalHitRate === undefined ? 'No resolved forecast has both an interval and an observed annual impact' : <><Bar scale={fraction} value={scores.intervalHitRate} target={0.9} />{percent(scores.intervalHitRate)}</>}</td>
               </tr>
             </tbody>
           </table>
