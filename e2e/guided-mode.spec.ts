@@ -218,7 +218,8 @@ test('guided mode takes the AT-5 task from an empty browser to the printed decis
   const file = testInfo.outputPath('guided-decision-record.pdf');
   await writeFile(file, pdf);
   await testInfo.attach('guided-decision-record.pdf', { path: file, contentType: 'application/pdf' });
-  expect((pdf.toString('latin1').match(/\/Type\s*\/Page(?![s\w])/g) ?? []).length).toBeLessThanOrEqual(2);
+  expect((pdf.toString('latin1').match(/\/Type\s*\/Page(?![s\w])/g) ?? []).length).toBeGreaterThan(0);
+  expect(await record.locator('table.sign td').first().evaluate((cell) => cell.getBoundingClientRect().height)).toBeGreaterThanOrEqual(38);
   await page.emulateMedia({ media: 'screen' });
 
   // The full editor opens the same document.

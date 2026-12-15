@@ -180,7 +180,7 @@ The decision record and every printed report use the layout of the Coalition Ris
 6. Each funded response is an action box with owner, first-year cash and the date it must be in place.
 7. A box "Limits of these numbers" states three limits. Estimates are calibrated ranges. Results carry Monte Carlo error. Matrices are display only (Sec. 8.13).
 8. Numbered section headings (01, 02, ...) and a running footer with the report title and page number.
-9. The decision record stays within 2 A4 pages. The layout rules do not change the content table above.
+9. Use as many A4 pages as the decision record needs. Keep charts and signature lines together. Repeat column headings when a table continues on the next page.
 
 ## 5. Screens by life cycle step
 

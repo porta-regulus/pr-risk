@@ -2,7 +2,7 @@
 // equivalent, and a status is a word next to a coloured dot, so colour is never the only
 // signal (WCAG 2.2 criterion 1.4.1, SPEC.md Sec. 4.1 item 2).
 import { toleranceAt, type TolerancePoint } from '../engine/metrics';
-import type { ToleranceStatus } from '../engine/decision';
+import type { DecisionRecord, PortfolioRow, ToleranceStatus } from '../engine/decision';
 
 export const money = (value: number): string => Math.round(value).toLocaleString('en');
 export const percent = (p: number, digits = 1): string => `${(p * 100).toFixed(digits)}%`;
@@ -12,6 +12,65 @@ const compact = new Intl.NumberFormat('en', {
   maximumSignificantDigits: 3,
 });
 export const short = (value: number): string => compact.format(value);
+
+// Keep zero on the scale. A negative benefit extends to the left of the zero mark.
+export function barScale(values: readonly number[]) {
+  const low = values.reduce((a, b) => Math.min(a, b), 0);
+  const high = values.reduce((a, b) => Math.max(a, b), 0);
+  return (value: number) => ((value - low) / (high - low || 1)) * 100;
+}
+
+export const fraction = barScale([1]);
+
+// The adjacent text gives the value, including when the chart prints without colour.
+export function Bar({ value, scale, outline = false, start = 0, target }: {
+  readonly value: number;
+  readonly scale: ReturnType<typeof barScale>;
+  readonly outline?: boolean;
+  readonly start?: number;
+  readonly target?: number;
+}) {
+  const from = scale(start);
+  const end = scale(value);
+  return (
+    <svg class="data-bar" aria-hidden="true" viewBox="0 0 100 10" preserveAspectRatio="none">
+      <path d="M0 5H100" stroke="var(--border)" stroke-width="2" />
+      <rect x={Math.min(from, end)} y="2" width={Math.abs(end - from)} height="6" fill={outline ? 'none' : 'currentColor'} stroke="currentColor" />
+      {scale(0) > 0 && <path d={`M${String(scale(0))} 0v10`} stroke="currentColor" stroke-width="2" />}
+      {target !== undefined && (
+        <g transform={`translate(${String(scale(target))} 0)`}>
+          <path d="M0 0v10" stroke="var(--sheet)" stroke-width="5" />
+          <path d="M0 0v10" stroke="var(--text)" stroke-width="2" />
+        </g>
+      )}
+    </svg>
+  );
+}
+
+export function Breakdown({ title, rows }: { readonly title: string; readonly rows: readonly (readonly [string, number])[] }) {
+  const scale = barScale(rows.map(([, count]) => count));
+  return (
+    <figure class="breakdown">
+      <figcaption>{title}</figcaption>
+      {rows.map(([label, count], index) => (
+        <div key={index}><span>{label}</span><Bar value={count} scale={scale} /><strong>{count}</strong></div>
+      ))}
+    </figure>
+  );
+}
+
+export function portfolioChart(record: DecisionRecord) {
+  const rows: [string, PortfolioRow][] = [
+    ['Best', record.best],
+    ...record.alternatives.map((row, i): [string, PortfolioRow] => [`Rank ${String(i + 2)}`, row]),
+    ['Fiscal baseline', record.fiscal],
+    [`Best at ${money(record.lower.budget)}`, record.lower.row],
+    [`Best at ${money(record.upper.budget)}`, record.upper.row],
+  ];
+  const cash = barScale(rows.map(([, row]) => row.cash));
+  const annual = barScale(rows.flatMap(([, row]) => [row.cost, row.benefit, row.net]));
+  return { rows, cash, annual };
+}
 
 export const STATUS_TEXT: Readonly<Record<ToleranceStatus, string>> = {
   within: 'Within tolerance',

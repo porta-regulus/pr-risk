@@ -45,8 +45,8 @@ test('S4 shows the loss exceedance, the ranking and the display-only matrix of e
 });
 
 // Screen S5 and the decision record (build task 5, done criterion 4). The record of example 2
-// shows every section of SPEC.md Sec. 4 and prints on 2 A4 pages at most.
-test('S5 finds the best portfolio of example 2 and prints the decision record on 2 A4 pages', async ({ page }, testInfo) => {
+// shows every section of SPEC.md Sec. 4 and prints at a readable size.
+test('S5 finds the best portfolio of example 2 and prints a readable decision record', async ({ page }, testInfo) => {
   const problems = watchProblems(page);
   await openExample2(page);
   await page.getByRole('button', { name: 'Respond and optimize', exact: true }).click();
@@ -72,7 +72,8 @@ test('S5 finds the best portfolio of example 2 and prints the decision record on
   await expect(record.getByRole('row', { name: /^Best at 48,000/ })).toBeVisible();
   await expect(record.getByText('Limits of these numbers', { exact: true })).toBeVisible();
   await expect(record).toContainText('Alternative of the funded option O-4');
-  await expect(record).toContainText('Draft. 4 accepted residual risks need an acceptance record');
+  await expect(record.locator('header')).toContainText('Management decision record · Draft');
+  await expect(record.locator('.acceptance-progress')).toContainText('1 of 5');
   await expectAccessible(page, 'S5 with the decision record');
 
   // At phone width the tables scroll in their boxes, and the page does not.
@@ -81,7 +82,7 @@ test('S5 finds the best portfolio of example 2 and prints the decision record on
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
   if (size !== null) await page.setViewportSize(size);
 
-  // The print view shows the record only, and it fits on 2 A4 pages.
+  // The print view shows only the record. Allow more pages for readable tables and charts.
   await page.emulateMedia({ media: 'print' });
   await expect(page.locator('.save-bar')).toBeHidden();
   await expect(page.getByRole('heading', { level: 2, name: 'Response options' })).toBeHidden();
@@ -92,15 +93,21 @@ test('S5 finds the best portfolio of example 2 and prints the decision record on
   await writeFile(file, pdf);
   await testInfo.attach('decision-record.pdf', { path: file, contentType: 'application/pdf' });
   const pages = pdf.toString('latin1').match(/\/Type\s*\/Page(?![s\w])/g) ?? [];
-  expect(pages.length).toBeGreaterThan(0);
-  expect(pages.length).toBeLessThanOrEqual(2);
-  // A reader without Helvetica, Arial or Liberation Sans gets a wider font. The record must
-  // still fit. Verdana (macOS, Windows) and DejaVu Sans (Linux) are among the widest.
+  expect(pages.length).toBeGreaterThan(2);
+  const minCellSize = await record.locator('table.compact td').evaluateAll((cells) =>
+    Math.min(...cells.map((cell) => parseFloat(getComputedStyle(cell).fontSize))),
+  );
+  expect(minCellSize).toBeGreaterThanOrEqual(12); // 9 pt in CSS pixels.
+  await expect(record.locator('figure.chart')).toHaveCSS('break-inside', 'avoid');
+  // Use a wide fallback font and the printable width of an A4 page with 14 mm margins.
+  await page.setViewportSize({ width: 688, height: 1000 });
   await page.evaluate(() => {
     document.body.style.setProperty('font-family', 'Verdana, "DejaVu Sans", sans-serif', 'important');
   });
   const wide = await page.pdf({ preferCSSPageSize: true, printBackground: true });
-  expect((wide.toString('latin1').match(/\/Type\s*\/Page(?![s\w])/g) ?? []).length).toBeLessThanOrEqual(2);
+  expect((wide.toString('latin1').match(/\/Type\s*\/Page(?![s\w])/g) ?? []).length).toBeGreaterThan(0);
+  expect(await record.evaluate((article) => article.scrollWidth)).toBeLessThanOrEqual(689);
+  if (size !== null) await page.setViewportSize(size);
   await page.evaluate(() => {
     document.body.style.removeProperty('font-family');
   });
@@ -118,7 +125,8 @@ test('S5 finds the best portfolio of example 2 and prints the decision record on
   await expect(record).toBeHidden();
   await expect(page.getByText(/^Saved as version \d+\./)).toBeVisible();
   await page.getByRole('button', { name: 'Find the best portfolio', exact: true }).click();
-  await expect(record).toContainText('Draft. 3 accepted residual risks need an acceptance record', { timeout: 30_000 });
+  await expect(record.locator('.acceptance-progress')).toContainText('2 of 5', { timeout: 30_000 });
+  await expect(record.locator('header')).toContainText('Management decision record · Draft');
   await expect(record).toContainText('Accepted by Managing directors');
   expect(problems).toEqual([]);
 });
