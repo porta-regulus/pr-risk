@@ -19,6 +19,10 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    groups:
+      # The init and analyze actions must have the same version, or the CodeQL job fails.
+      codeql:
+        patterns: ['github/codeql-action*']
   - package-ecosystem: pip
     directory: /tools
     schedule:
