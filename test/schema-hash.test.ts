@@ -1,7 +1,7 @@
 // Build task 2 step 5. RFC 8785 canonical JSON and SHA-256 in plain TypeScript.
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { canonicalize, sha256, sha256Hex, toHex } from '../src/schema';
 
@@ -15,8 +15,8 @@ describe('SHA-256', () => {
     expect(sha256Hex('a'.repeat(1_000_000))).toBe('cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0');
   });
 
-  it('equals node:crypto for any input, including every padding boundary', () => {
-    fc.assert(
+  it('equals node:crypto for any input, including every padding boundary', async () => {
+    await fc.assert(
       fc.property(fc.uint8Array({ maxLength: 300 }), (bytes) => {
         expect(toHex(sha256(bytes))).toBe(createHash('sha256').update(bytes).digest('hex'));
       }),
@@ -72,9 +72,9 @@ describe('RFC 8785 canonical JSON', () => {
     );
   });
 
-  it('has no whitespace, keeps array order and round-trips any JSON value', () => {
+  it('has no whitespace, keeps array order and round-trips any JSON value', async () => {
     expect(canonicalize({ b: [3, 1, { d: true, c: null }], a: 'x' })).toBe('{"a":"x","b":[3,1,{"c":null,"d":true}]}');
-    fc.assert(
+    await fc.assert(
       fc.property(fc.jsonValue(), (value) => {
         const text = canonicalize(value);
         expect(canonicalize(JSON.parse(text))).toBe(text);

@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { checkScriptUrl } from '../src/trusted-types';
 
@@ -16,8 +16,8 @@ describe('Trusted Types script URL policy', () => {
     }
   });
 
-  it('rejects every other URL', () => {
-    fc.assert(
+  it('rejects every other URL', async () => {
+    await fc.assert(
       fc.property(fc.oneof(fc.string(), fc.webUrl()), (input) => {
         fc.pre(!allowed(input));
         expect(() => checkScriptUrl(input)).toThrow(TypeError);

@@ -1,7 +1,7 @@
 // Build task 4 steps 1 to 3 and done criterion 5. Detection, limits, provenance, merge,
 // diff, and fuzz cases (oversized files, deep JSON, __proto__ keys, XSS text, formula prefixes).
 import { readFileSync } from 'node:fs';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { decodeText, parseCsv } from '../src/import/csv';
 import { commitImport, detectFormat, MAX_ROWS, prepareImport, type ImportFile } from '../src/import/pipeline';
@@ -154,8 +154,8 @@ describe('fuzz and limits (done criterion 5)', () => {
     expect(preview.errors[0]?.message).toContain('not a valid XLSX');
   });
 
-  it('keeps XSS strings and formula prefixes as plain text', () => {
-    fc.assert(
+  it('keeps XSS strings and formula prefixes as plain text', async () => {
+    await fc.assert(
       fc.property(fc.constantFrom('<img src=x onerror=alert(1)>', '<script>alert(1)</script>', '=HYPERLINK("http://x")', '+1+1', '-2+3', '@SUM(A1)', '\tx'), (payload) => {
         const quoted = `"${payload.replace(/"/g, '""')}"`;
         const text = `Risk Id,Risk Description,Risk Owner\n1,${quoted},Owner\n`;
@@ -165,8 +165,8 @@ describe('fuzz and limits (done criterion 5)', () => {
     );
   });
 
-  it('never throws on random CSV text or random bytes', () => {
-    fc.assert(
+  it('never throws on random CSV text or random bytes', async () => {
+    await fc.assert(
       fc.property(fc.oneof(fc.string({ unit: 'binary', maxLength: 400 }).map((text) => new TextEncoder().encode(text)), fc.uint8Array({ maxLength: 400 })), (bytes) => {
         const preview = prepareImport(errOnly, { fileName: 'fuzz.csv', bytes }, { register: err, importedOn: IMPORTED_ON });
         expect(Array.isArray(preview.errors)).toBe(true);

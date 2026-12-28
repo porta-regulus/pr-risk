@@ -1,5 +1,5 @@
 // Property tests P1 to P16 of SPEC.md Sec. 12.3. Tolerance is 4 standard errors.
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
   annualizedCost,
@@ -45,8 +45,8 @@ const only = <T>(value: T | undefined): T => {
 };
 
 describe('P1 constant rate, lognormal impact', () => {
-  it('E[S] = lambda E[X] and P(S = 0) = exp(-lambda)', () => {
-    fc.assert(
+  it('E[S] = lambda E[X] and P(S = 0) = exp(-lambda)', async () => {
+    await fc.assert(
       fc.property(fc.double({ min: 0.05, max: 5, noNaN: true }), fc.double({ min: 1000, max: 50_000, noNaN: true }), fc.double({ min: 1.5, max: 20, noNaN: true }), (lambda, lower, ratio) => {
         const run = simulate(document([risk({ id: 'A', frequency: constant(lambda), impact: lognormal(lower, lower * ratio) })]), { trials: T, seed: SEED });
         const s = only(run.risks.get('A')).annual;
@@ -61,9 +61,9 @@ describe('P1 constant rate, lognormal impact', () => {
 });
 
 describe('P2 constant rate, discretised impact (Panjer 1981)', () => {
-  it('the distribution of S on the lattice equals the Panjer recursion', () => {
+  it('the distribution of S on the lattice equals the Panjer recursion', async () => {
     // X is 1 or 2: a constant primary 1 and one secondary impact 1 with probability p.
-    fc.assert(
+    await fc.assert(
       fc.property(fc.double({ min: 0.2, max: 3, noNaN: true }), fc.double({ min: 0.05, max: 0.95, noNaN: true }), (lambda, p) => {
         const run = simulate(document([risk({ id: 'A', frequency: constant(lambda), impact: constant(1), secondary: [{ p, impact: constant(1) }] })]), { trials: T, seed: SEED });
         const s = only(run.risks.get('A')).annual;
@@ -84,8 +84,8 @@ describe('P2 constant rate, discretised impact (Panjer 1981)', () => {
 });
 
 describe('P3 lognormal rate, constant impact', () => {
-  it('E[S] = c E[N] and Var[N] = E[N] + (exp(sigma^2) - 1) E[N]^2', () => {
-    fc.assert(
+  it('E[S] = c E[N] and Var[N] = E[N] + (exp(sigma^2) - 1) E[N]^2', async () => {
+    await fc.assert(
       fc.property(fc.double({ min: 0.05, max: 1, noNaN: true }), fc.double({ min: 1.5, max: 10, noNaN: true }), fc.double({ min: 100, max: 1e6, noNaN: true }), (lower, ratio, c) => {
         const run = simulate(document([risk({ id: 'A', frequency: lognormal(lower, lower * ratio), impact: constant(c) })]), { trials: T, seed: SEED });
         const result = only(run.risks.get('A'));
@@ -113,8 +113,8 @@ describe('P4 lognormal rate, lognormal impact', () => {
 });
 
 describe('P5 one driver, two risks, constant rates', () => {
-  it('Cov[N1, N2] = q1 q2 lambda_d and E[N_r] = lambda_r + q_r lambda_d', () => {
-    fc.assert(
+  it('Cov[N1, N2] = q1 q2 lambda_d and E[N_r] = lambda_r + q_r lambda_d', async () => {
+    await fc.assert(
       fc.property(
         fc.double({ min: 0.1, max: 3, noNaN: true }),
         fc.double({ min: 0.05, max: 1, noNaN: true }),
@@ -209,8 +209,8 @@ describe('P8 and P9 samplers', () => {
     return out;
   };
 
-  it('P8 PERT has mean (a + 4m + b) / 6 and variance (E - a)(b - E) / 7', () => {
-    fc.assert(
+  it('P8 PERT has mean (a + 4m + b) / 6 and variance (E - a)(b - E) / 7', async () => {
+    await fc.assert(
       fc.property(fc.tuple(fc.double({ min: 0, max: 1e6, noNaN: true }), fc.double({ min: 0, max: 1e6, noNaN: true }), fc.double({ min: 0, max: 1e6, noNaN: true })), (values) => {
         const [a, m, b] = [...values].sort((x, y) => x - y) as [number, number, number];
         fc.pre(b - a > 1);
@@ -224,8 +224,8 @@ describe('P8 and P9 samplers', () => {
     );
   });
 
-  it('P9 lognormal from (L, U) puts 5% below L and 5% above U', () => {
-    fc.assert(
+  it('P9 lognormal from (L, U) puts 5% below L and 5% above U', async () => {
+    await fc.assert(
       fc.property(fc.double({ min: 0.01, max: 1e5, noNaN: true }), fc.double({ min: 1.01, max: 1000, noNaN: true }), (lower, ratio) => {
         const upper = lower * ratio;
         const x = draws(lognormal(lower, upper), T);
@@ -239,8 +239,8 @@ describe('P8 and P9 samplers', () => {
 });
 
 describe('P13 secondary impact', () => {
-  it('P(X = c + s) = p and E[X] = c + p s', () => {
-    fc.assert(
+  it('P(X = c + s) = p and E[X] = c + p s', async () => {
+    await fc.assert(
       fc.property(fc.double({ min: 100, max: 1e5, noNaN: true }), fc.double({ min: 100, max: 1e5, noNaN: true }), fc.double({ min: 0.02, max: 0.98, noNaN: true }), (c, s, p) => {
         const lambda = 2;
         const doc = document([risk({ id: 'A', frequency: constant(lambda), impact: constant(c), secondary: [{ p, impact: constant(s) }] })], { threshold: c + s / 2 });
