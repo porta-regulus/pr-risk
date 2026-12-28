@@ -1,5 +1,5 @@
 // fast-check generator of valid native documents (AT-1, SPEC.md Sec. 12.1).
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import type { Distribution, Risk, RiskDocument } from '../src/schema';
 
 const text = fc.string({ unit: 'grapheme', maxLength: 40 });

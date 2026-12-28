@@ -1,6 +1,6 @@
 // Guided questions (src/ui/guided.ts, docs/release-2/appetite-questions.md).
 // The halving search, V-12 by construction, "Do not know", the cross-check and the result.
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { curveProblems } from '../src/monitor/tolerance';
 import { documentErrors, type RiskDocument } from '../src/schema';
@@ -72,9 +72,9 @@ describe('searchPoints (rules 4 to 6)', () => {
     expect(guidedCurve(states)).toEqual([]);
   });
 
-  it('gives points that meet V-12 for any capacity and any answers', () => {
+  it('gives points that meet V-12 for any capacity and any answers', async () => {
     const answer = fc.constantFrom<SearchAnswer>('accept', 'not-accept', 'unknown');
-    fc.assert(
+    await fc.assert(
       fc.property(fc.double({ min: 1, max: 1e9, noNaN: true }), fc.array(fc.array(answer, { minLength: 3, maxLength: 3 }), { minLength: 4, maxLength: 4 }), (capacity, lists) => {
         const states = searchPoints(capacity, ONE_IN.map((oneIn, i) => point(oneIn, ...(lists[i] ?? []))));
         expect(states.every((state) => state.status === 'set' || state.status === 'empty')).toBe(true);
@@ -228,9 +228,9 @@ describe('schema 1.2.0 appetite.elicitation', () => {
     expect(documentErrors({ ...doc, schemaVersion: '1.2.0' })).toEqual([]);
     const four = structuredClone(doc) as { appetite: { elicitation: { points: { answers: string[] }[] } } };
     four.appetite.elicitation.points[0]?.answers.push('accept');
-    expect(documentErrors(four as unknown as RiskDocument).length).toBeGreaterThan(0);
+    expect(documentErrors(four).length).toBeGreaterThan(0);
     const wrong = structuredClone(doc) as { appetite: { elicitation: { crossCheck: { answer: string } } } };
     wrong.appetite.elicitation.crossCheck.answer = 'maybe';
-    expect(documentErrors(wrong as unknown as RiskDocument).length).toBeGreaterThan(0);
+    expect(documentErrors(wrong).length).toBeGreaterThan(0);
   });
 });
