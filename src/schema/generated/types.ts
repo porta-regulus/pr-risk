@@ -2,46 +2,16 @@
 
 /**
  * Stable local identifier. Unique per kind in one document.
- *
- * This interface was referenced by `PortaRegulusRiskRegisterExchangeDocument`'s JSON-Schema
- * via the `definition` "identifier".
  */
 export type Identifier = string;
-/**
- * This interface was referenced by `PortaRegulusRiskRegisterExchangeDocument`'s JSON-Schema
- * via the `definition` "dateTime".
- */
 export type DateTime = string;
 /**
  * Amount in the document currency (document.currency).
- *
- * This interface was referenced by `PortaRegulusRiskRegisterExchangeDocument`'s JSON-Schema
- * via the `definition` "money".
  */
 export type Money = number;
-/**
- * This interface was referenced by `PortaRegulusRiskRegisterExchangeDocument`'s JSON-Schema
- * via the `definition` "date".
- */
 export type Date = string;
 /**
- * Driver events per year. For a control driver, one event is one failure of the control.
- */
-export type Distribution = {
-  type: "lognormal" | "pert" | "constant";
-  lower?: number;
-  upper?: number;
-  confidence?: 0.9;
-  min?: number;
-  mode?: number;
-  max?: number;
-  value?: number;
-};
-/**
  * One risk register entry. allOf the NIST IR 8286 Rev. 1 risk register schema, so every entry is a valid IR 8286 entry. riskLikelihood is P(at least one event in the register timeframe). riskImpact is the mean annual impact given at least one event. exposureRating is riskLikelihood times riskImpact, which equals the expected annual loss or gain.
- *
- * This interface was referenced by `PortaRegulusRiskRegisterExchangeDocument`'s JSON-Schema
- * via the `definition` "risk".
  */
 export type Risk = RiskRegister & {
   riskId?: Identifier;
@@ -108,9 +78,9 @@ export type Risk = RiskRegister & {
     note?: string;
   }[];
   /**
-   * Stable local identifier. Unique per kind in one document.
+   * Sec. 3.6 lines 1072 to 1074. This risk exists only if the named response is funded. It is new risk caused by a response.
    */
-  onlyWithResponse?: string;
+  onlyWithResponse?: Identifier;
   /**
    * Sec. 4.3 Fig. 11 Last column and Table 7 Previous Period. impacts is since 1.1.0, for the reputation and mission profiles of the previous period.
    */
@@ -155,43 +125,24 @@ export type Risk = RiskRegister & {
   };
   notes?: string;
 };
-/**
- * This interface was referenced by `PortaRegulusRiskRegisterExchangeDocument`'s JSON-Schema
- * via the `definition` "probability".
- */
 export type Probability = number;
 /**
- * lognormal takes a calibrated 90 percent interval (lower, upper). pert takes min, mode and max (standard PERT, lambda 4). constant takes one value.
- *
- * This interface was referenced by `PortaRegulusRiskRegisterExchangeDocument`'s JSON-Schema
- * via the `definition` "distribution".
- */
-export type Distribution1 = {
-  type: "lognormal" | "pert" | "constant";
-  lower?: number;
-  upper?: number;
-  confidence?: 0.9;
-  min?: number;
-  mode?: number;
-  max?: number;
-  value?: number;
-};
-/**
  * The estimate of one target after the response is in place. Only the given parts change.
- *
- * This interface was referenced by `PortaRegulusRiskRegisterExchangeDocument`'s JSON-Schema
- * via the `definition` "responseEffect".
  */
 export type ResponseEffect = ResponseEffect1 & {
   targetKind: "risk" | "driver";
   targetId: Identifier;
-  frequency?: Distribution1;
-  impactPerEvent?: Distribution1;
+  frequency?: Distribution;
+  impactPerEvent?: Distribution;
   rationale: string;
 };
-export type ResponseEffect1 = {
-  [k: string]: unknown | undefined;
-};
+export type ResponseEffect1 =
+  | {
+      frequency: Distribution;
+    }
+  | {
+      impactPerEvent: Distribution;
+    };
 
 /**
  * One file holds the risk components of NIST SP 800-221r1 ipd for one enterprise: context, governance roles, strategy, appetite, assets, registers, drivers, risks, responses and the forecast log. Each risk entry is a valid NIST IR 8286 Rev. 1 risk register entry (allOf). The risk detail uses NIST IR 8286 Rev. 1 risk detail record property definitions. Amounts are in the document currency. Probabilities are fractions from 0 to 1. Section numbers in descriptions refer to SP 800-221r1 ipd.
@@ -220,10 +171,6 @@ export interface PortaRegulusRiskRegisterExchangeDocument {
   provenance?: ProvenanceRecord[];
   changeLog?: ChangeLogEntry[];
 }
-/**
- * This interface was referenced by `PortaRegulusRiskRegisterExchangeDocument`'s JSON-Schema
- * via the `definition` "documentInfo".
- */
 export interface DocumentInfo {
   id: Identifier;
   title: string;
@@ -242,9 +189,6 @@ export interface DocumentInfo {
 }
 /**
  * Sec. 1.1 and 3.1. Mission, objectives, internal and external context, mission-critical functions.
- *
- * This interface was referenced by `PortaRegulusRiskRegisterExchangeDocument`'s JSON-Schema
- * via the `definition` "context".
  */
 export interface Context {
   mission?: string;
@@ -274,9 +218,6 @@ export interface Context {
 }
 /**
  * Sec. 3.1.1 and Table 1. Who holds which risk role at which level.
- *
- * This interface was referenced by `PortaRegulusRiskRegisterExchangeDocument`'s JSON-Schema
- * via the `definition` "governance".
  */
 export interface Governance {
   roles?: {
@@ -288,9 +229,6 @@ export interface Governance {
 }
 /**
  * Sec. 3.2.2. Common scales, reporting cycle, budget ceilings, thresholds and the optimization method.
- *
- * This interface was referenced by `PortaRegulusRiskRegisterExchangeDocument`'s JSON-Schema
- * via the `definition` "strategy".
  */
 export interface Strategy {
   /**
@@ -322,22 +260,18 @@ export interface Strategy {
     fiscalYearStart?: Date;
   };
   /**
-   * Amount in the document currency (document.currency).
+   * Sec. 3.5. Risks with exposure below this amount need not stay in the register.
    */
-  inclusionThreshold?: number;
+  inclusionThreshold?: Money;
   /**
-   * Amount in the document currency (document.currency).
+   * Sec. 5.2.2 and 5.3.3. Risks with exposure at or above this amount must appear in the parent register.
    */
-  escalationThreshold?: number;
+  escalationThreshold?: Money;
   /**
    * Sec. 5.3.2.
    */
   optimizationMethod?: "algorithmic" | "fiscal" | "operational";
 }
-/**
- * This interface was referenced by `PortaRegulusRiskRegisterExchangeDocument`'s JSON-Schema
- * via the `definition` "scaleBand".
- */
 export interface ScaleBand {
   label: string;
   aliases?: string[];
@@ -349,10 +283,6 @@ export interface ScaleBand {
   representative: number;
   source?: string;
 }
-/**
- * This interface was referenced by `PortaRegulusRiskRegisterExchangeDocument`'s JSON-Schema
- * via the `definition` "register".
- */
 export interface Register {
   id: Identifier;
   title: string;
@@ -370,18 +300,14 @@ export interface Register {
   asOf: Date;
   method: "qualitative" | "semi-quantitative" | "quantitative";
   /**
-   * Amount in the document currency (document.currency).
+   * Smallest single-event impact that counts as an event for forecasts and outcomes.
    */
-  reportableEventThreshold?: number;
+  reportableEventThreshold?: Money;
   /**
    * Sec. 3.8. An opportunity register holds positive risks only.
    */
   kind?: "risk" | "opportunity";
 }
-/**
- * This interface was referenced by `PortaRegulusRiskRegisterExchangeDocument`'s JSON-Schema
- * via the `definition` "appetite".
- */
 export interface Appetite {
   capacity?: {
     amount: Money;
@@ -413,19 +339,12 @@ export interface Appetite {
   }[];
   elicitation?: Elicitation;
 }
-/**
- * This interface was referenced by `PortaRegulusRiskRegisterExchangeDocument`'s JSON-Schema
- * via the `definition` "toleranceCurvePoint".
- */
 export interface ToleranceCurvePoint {
   loss: number;
   maxExceedanceProbability: number;
 }
 /**
  * One column of SP 800-221r1 Table 9. Appetite, tolerances, controls, KPIs and KRIs.
- *
- * This interface was referenced by `PortaRegulusRiskRegisterExchangeDocument`'s JSON-Schema
- * via the `definition` "appetiteStatement".
  */
 export interface AppetiteStatement {
   id: Identifier;
@@ -436,10 +355,6 @@ export interface AppetiteStatement {
   controls?: string[];
   indicators?: Indicator[];
 }
-/**
- * This interface was referenced by `PortaRegulusRiskRegisterExchangeDocument`'s JSON-Schema
- * via the `definition` "tolerance".
- */
 export interface Tolerance {
   id: Identifier;
   text: string;
@@ -448,9 +363,6 @@ export interface Tolerance {
 }
 /**
  * The state in which a tolerance is breached or an indicator fires.
- *
- * This interface was referenced by `PortaRegulusRiskRegisterExchangeDocument`'s JSON-Schema
- * via the `definition` "trigger".
  */
 export interface Trigger {
   combine: "all" | "any";
@@ -460,20 +372,12 @@ export interface Trigger {
   conditions: [Condition, ...Condition[]];
   interpretationNote?: string;
 }
-/**
- * This interface was referenced by `PortaRegulusRiskRegisterExchangeDocument`'s JSON-Schema
- * via the `definition` "condition".
- */
 export interface Condition {
   metric: string;
   operator: "<" | "<=" | ">" | ">=" | "==" | "!=";
   threshold: number;
   unit?: string;
 }
-/**
- * This interface was referenced by `PortaRegulusRiskRegisterExchangeDocument`'s JSON-Schema
- * via the `definition` "observation".
- */
 export interface Observation {
   observedOn: Date;
   /**
@@ -484,10 +388,6 @@ export interface Observation {
   };
   note?: string;
 }
-/**
- * This interface was referenced by `PortaRegulusRiskRegisterExchangeDocument`'s JSON-Schema
- * via the `definition` "indicator".
- */
 export interface Indicator {
   id: Identifier;
   kind: "kpi" | "leading-kri" | "lagging-kri";
@@ -497,15 +397,12 @@ export interface Indicator {
 }
 /**
  * Since 1.2.0. Sec. 6.5 item 6. The answers of the management body to the guided questions of docs/release-2/appetite-questions.md. The result is in capacity, toleranceCurve and statements. This record holds only the answers.
- *
- * This interface was referenced by `PortaRegulusRiskRegisterExchangeDocument`'s JSON-Schema
- * via the `definition` "elicitation".
  */
 export interface Elicitation {
   /**
    * The date of the session.
    */
-  heldOn: string;
+  heldOn: Date;
   /**
    * Who took part. Free text, because the app has no accounts (ADR-0004).
    */
@@ -522,9 +419,9 @@ export interface Elicitation {
     event: string;
     answer: "acceptable" | "painful" | "not-acceptable" | "unknown";
     /**
-     * Stable local identifier. Unique per kind in one document.
+     * The draft appetite statement that a not-acceptable answer made.
      */
-    statementId?: string;
+    statementId?: Identifier;
   }[];
   /**
    * Stage 3. The answers of the halving search for each tolerance point, one entry for each point at most.
@@ -543,9 +440,6 @@ export interface Elicitation {
 }
 /**
  * One tolerance point of stage 3. The app computes its amount from the capacity of the record and the answers.
- *
- * This interface was referenced by `PortaRegulusRiskRegisterExchangeDocument`'s JSON-Schema
- * via the `definition` "elicitationPoint".
  */
 export interface ElicitationPoint {
   /**
@@ -563,9 +457,6 @@ export interface ElicitationPoint {
 }
 /**
  * Sec. 3.3.1. Mission-supporting asset with valuation. External assets are allowed.
- *
- * This interface was referenced by `PortaRegulusRiskRegisterExchangeDocument`'s JSON-Schema
- * via the `definition` "asset".
  */
 export interface Asset {
   id: Identifier;
@@ -585,17 +476,30 @@ export interface Asset {
 }
 /**
  * A shared cause. One driver event can cause events in several risks in the same simulated year (common shock).
- *
- * This interface was referenced by `PortaRegulusRiskRegisterExchangeDocument`'s JSON-Schema
- * via the `definition` "driver".
  */
 export interface Driver {
   id: Identifier;
   kind: "supplier" | "control" | "asset" | "threat" | "other";
   name: string;
   description?: string;
+  /**
+   * Driver events per year. For a control driver, one event is one failure of the control.
+   */
   frequency: Distribution;
   rationale: string;
+}
+/**
+ * lognormal takes a calibrated 90 percent interval (lower, upper). pert takes min, mode and max (standard PERT, lambda 4). constant takes one value.
+ */
+export interface Distribution {
+  type: "lognormal" | "pert" | "constant";
+  lower?: number;
+  upper?: number;
+  confidence?: 0.9;
+  min?: number;
+  mode?: number;
+  max?: number;
+  value?: number;
 }
 /**
  * The use of cybersecurity risk registers provides consistency in capturing and communicating risk-related information (including risk response) throughout the ERM process. It provides a framework for organizing and communicating risk information from the individual system level up through the organizational level and finally to the highest enterprise level. The risk registers used at each level convey information about risk assessments, evaluation decisions, responses, and monitoring activities.
@@ -653,9 +557,6 @@ export interface RiskRegister {
 }
 /**
  * Controlled category for aggregation across any risk source. The cause domain, not the consequence.
- *
- * This interface was referenced by `PortaRegulusRiskRegisterExchangeDocument`'s JSON-Schema
- * via the `definition` "category".
  */
 export interface Category {
   code: "ict" | "financial" | "legal" | "operational" | "strategic" | "safety" | "reputation";
@@ -663,9 +564,6 @@ export interface Category {
 }
 /**
  * SP 800-221r1 Table 6 ERR impact split, plus safety (SP 800-221r1 line 344).
- *
- * This interface was referenced by `PortaRegulusRiskRegisterExchangeDocument`'s JSON-Schema
- * via the `definition` "impacts".
  */
 export interface Impacts {
   financial?: {
@@ -676,10 +574,6 @@ export interface Impacts {
   mission?: ImpactRating;
   safety?: ImpactRating;
 }
-/**
- * This interface was referenced by `PortaRegulusRiskRegisterExchangeDocument`'s JSON-Schema
- * via the `definition` "impactRating".
- */
 export interface ImpactRating {
   label?: string;
   amount?: Money;
@@ -687,13 +581,10 @@ export interface ImpactRating {
 }
 /**
  * Quantitative estimate. frequency is events per year that are NOT caused through the linked drivers. impactPerEvent is the loss (negative polarity) or gain (positive polarity) of one event.
- *
- * This interface was referenced by `PortaRegulusRiskRegisterExchangeDocument`'s JSON-Schema
- * via the `definition` "estimate".
  */
 export interface Estimate {
-  frequency: Distribution1;
-  impactPerEvent: Distribution1;
+  frequency: Distribution;
+  impactPerEvent: Distribution;
   method: "expert-calibrated" | "data-derived" | "mixed";
   /**
    * SP 800-221r1 Sec. 2.4.3. No estimate without a reason.
@@ -708,26 +599,19 @@ export interface Estimate {
   secondaryImpacts?: {
     description: string;
     probability: Probability;
-    impactPerEvent: Distribution1;
+    impactPerEvent: Distribution;
   }[];
 }
-/**
- * This interface was referenced by `PortaRegulusRiskRegisterExchangeDocument`'s JSON-Schema
- * via the `definition` "driverLink".
- */
 export interface DriverLink {
   driverId: Identifier;
   /**
    * Probability that one driver event causes one event of this risk in the same year.
    */
-  triggerProbability: number;
+  triggerProbability: Probability;
   rationale?: string;
 }
 /**
  * The NIST IR 8286 Rev. 1 risk detail record fields that the register entry does not already hold. The export builds the full RDR from these fields plus the register fields (SPEC.md Sec. 7.4).
- *
- * This interface was referenced by `PortaRegulusRiskRegisterExchangeDocument`'s JSON-Schema
- * via the `definition` "riskDetail".
  */
 export interface RiskDetail {
   /**
@@ -832,9 +716,6 @@ export interface RiskDetail {
 }
 /**
  * SP 800-221r1 Sec. 5.2.1 traceability, for example System A risk 1 tagged A-1.
- *
- * This interface was referenced by `PortaRegulusRiskRegisterExchangeDocument`'s JSON-Schema
- * via the `definition` "sourceRef".
  */
 export interface SourceRef {
   registerId: Identifier;
@@ -843,9 +724,6 @@ export interface SourceRef {
 }
 /**
  * SP 800-221r1 lines 1637 to 1641 three-point roll-up of the source values.
- *
- * This interface was referenced by `PortaRegulusRiskRegisterExchangeDocument`'s JSON-Schema
- * via the `definition` "rollUp".
  */
 export interface RollUp {
   method: "nist-three-point" | "manual";
@@ -860,19 +738,11 @@ export interface RollUp {
    */
   responseCostRule?: "total" | "exposure-weighted-average";
 }
-/**
- * This interface was referenced by `PortaRegulusRiskRegisterExchangeDocument`'s JSON-Schema
- * via the `definition` "threePointValue".
- */
 export interface ThreePointValue {
   optimistic: number;
   mostLikely: number;
   pessimistic: number;
 }
-/**
- * This interface was referenced by `PortaRegulusRiskRegisterExchangeDocument`'s JSON-Schema
- * via the `definition` "evidence".
- */
 export interface Evidence {
   kind: "cvd-portal-submission" | "audit-finding" | "incident" | "kev" | "epss" | "document" | "other";
   ref: string;
@@ -883,9 +753,6 @@ export interface Evidence {
 }
 /**
  * A candidate risk response that competes for budget.
- *
- * This interface was referenced by `PortaRegulusRiskRegisterExchangeDocument`'s JSON-Schema
- * via the `definition` "responseOption".
  */
 export interface ResponseOption {
   id: Identifier;
@@ -897,9 +764,9 @@ export interface ResponseOption {
     annual: Money;
     lifetimeYears: number;
     /**
-     * Amount in the document currency (document.currency).
+     * Sec. 3.6 and 3.7.1 risk reserve. Set aside in year 1 and released if the target risk does not occur.
      */
-    reserveAmount?: number;
+    reserveAmount?: Money;
   };
   status: "candidate" | "selected" | "rejected" | "implemented";
   /**
@@ -939,9 +806,6 @@ export interface ResponseOption {
 }
 /**
  * A frozen prediction and its later outcome, for the Brier score.
- *
- * This interface was referenced by `PortaRegulusRiskRegisterExchangeDocument`'s JSON-Schema
- * via the `definition` "forecast".
  */
 export interface Forecast {
   id: Identifier;
@@ -967,19 +831,11 @@ export interface Forecast {
     evidence?: string;
   };
 }
-/**
- * This interface was referenced by `PortaRegulusRiskRegisterExchangeDocument`'s JSON-Schema
- * via the `definition` "simulationSettings".
- */
 export interface SimulationSettings {
   seed: number;
   trials: number;
   engineVersion: string;
 }
-/**
- * This interface was referenced by `PortaRegulusRiskRegisterExchangeDocument`'s JSON-Schema
- * via the `definition` "provenanceRecord".
- */
 export interface ProvenanceRecord {
   id: Identifier;
   importedOn: DateTime;
@@ -992,10 +848,6 @@ export interface ProvenanceRecord {
   };
   warnings?: string[];
 }
-/**
- * This interface was referenced by `PortaRegulusRiskRegisterExchangeDocument`'s JSON-Schema
- * via the `definition` "changeLogEntry".
- */
 export interface ChangeLogEntry {
   at: DateTime;
   actor?: string;
@@ -1011,10 +863,6 @@ export interface ChangeLogEntry {
   before?: unknown;
   after?: unknown;
 }
-/**
- * This interface was referenced by `PortaRegulusRiskRegisterExchangeDocument`'s JSON-Schema
- * via the `definition` "changeReason".
- */
 export interface ChangeReason {
   key: string;
   text: string;
