@@ -18,6 +18,12 @@ import { More, Section } from './section';
 
 type Effect = ResponseOption['effects'][number];
 
+// The schema needs a frequency or an impact in each effect. A new effect has neither until the
+// user gives one, because the app never invents an estimate.
+function draftEffect(targetKind: Effect['targetKind'], targetId: string, rationale = ''): Effect {
+  return { targetKind, targetId, rationale } as Effect;
+}
+
 const RESPONSE_TYPES: readonly (readonly [ResponseOption['responseType'], string])[] = [
   ['Mitigate', 'Mitigate (negative risk)'],
   ['Transfer', 'Transfer, for example insurance (negative risk)'],
@@ -83,11 +89,7 @@ function EffectEditor({
         onChange={(value) => {
           const [kind, target] = (value ?? '').split('|');
           if ((kind === 'risk' || kind === 'driver') && target !== undefined)
-            onChange({
-              targetKind: kind,
-              targetId: target,
-              rationale: effect.rationale,
-            });
+            onChange(draftEffect(kind, target, effect.rationale));
         }}
       />
       <p class="hint">
@@ -318,11 +320,7 @@ export function OptionEditor({ doc, option, update, alone = false }: { readonly 
               ...current,
               effects: [
                 ...current.effects,
-                {
-                  targetKind: first.targetKind,
-                  targetId: first.targetId,
-                  rationale: '',
-                },
+                draftEffect(first.targetKind, first.targetId),
               ],
             }));
           }}
@@ -559,7 +557,7 @@ export function newResponseOption(doc: RiskDocument): ResponseOption | undefined
   const firstTarget = doc.risks.find((risk) => risk.estimate !== undefined);
   const driver = (doc.drivers ?? [])[0];
   if (firstTarget === undefined && driver === undefined) return undefined;
-  const target: Effect = firstTarget !== undefined ? { targetKind: 'risk', targetId: firstTarget.riskId, rationale: '' } : { targetKind: 'driver', targetId: driver?.id ?? '', rationale: '' };
+  const target: Effect = firstTarget !== undefined ? draftEffect('risk', firstTarget.riskId) : draftEffect('driver', driver?.id ?? '');
   return {
     id: nextId(
       'O-',
